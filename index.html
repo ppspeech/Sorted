@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sorted</title>
-<meta name="claude:search" content="A picture card sort for setting communication goals with a teen or young adult. Drag symbol cards, grouped by area, into Yes now, Maybe and No piles, rate 36 everyday statements on 1 to 7 sliders to see strongest and weakest thinking skills, then pick and rank up to six goals with a 1 to 10 rating, first step and who can help. Bright tinted boxes on white; similar to a goal setting card sort or self rating scale.">
+<meta name="claude:search" content="A picture card sort for setting communication goals with a teen or young adult. Drag symbol cards, grouped by area, into Yes now, Maybe and No piles, rate 36 everyday statements on 1 to 7 sliders to see strongest and weakest thinking skills, save each client in the browser, print a one-page summary, then pick and rank up to six goals with a 1 to 10 rating, first step and who can help. Bright tinted boxes on white; similar to a goal setting card sort or self rating scale.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -35,8 +35,9 @@ h1{font:800 22px/1 var(--display);margin:0 8px 0 0}
     <button class="tab" id="tab-sort" role="tab" data-v="sort">1 · Sort the cards</button>
     <button class="tab" id="tab-skills" role="tab" data-v="skills">2 · Thinking skills</button>
     <button class="tab" id="tab-goals" role="tab" data-v="goals">3 · My goals <b id="goalCount"></b></button>
+    <button class="tab" id="tab-summary" role="tab" data-v="summary">4 · Summary</button>
   </nav>
-  <button class="ghost" id="resetBtn">Start over</button>
+  <div class="client noprint"><select id="clientSel" aria-label="Open a saved client"></select><input type="text" id="clientName" placeholder="Initials or code" aria-label="Client initials or code" maxlength="24"><button class="dark" id="saveClient">Save</button><button class="ghost" id="newClient">New</button><button class="ghost" id="delClient">Delete</button></div>
 </header>
 
 <style>
@@ -172,8 +173,22 @@ input[type=text]{font:inherit;border:2px solid var(--line);border-radius:10px;pa
 .modal p{margin:0;font-weight:600}.modal .row{justify-content:flex-end}
 </style>
 <main id="goals"></main>
+<style>
+.client{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.client .ghost{margin:0}
+.client select,.client input{font:inherit;font-weight:600;border:2px solid var(--line);border-radius:999px;padding:6px 12px;background:#fff;color:var(--ink);width:auto}
+.client input{width:150px}.client input.bad{border-color:#c0392b}
+#summary.on{display:block}.sm{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.sm .top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.sm h2{font:800 30px/1.1 var(--display);margin:0}.sm .top p{margin:2px 0 0;color:var(--soft)}
+.sm section{border-radius:20px;padding:18px 20px;break-inside:avoid}.sm h3{font:800 19px/1 var(--display);margin:0 0 10px}
+.sm .mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.sm .mini div{background:#fff;border-radius:12px;padding:6px;text-align:center;font-size:12px;font-weight:600;line-height:1.15;border-bottom:4px solid var(--c)}.sm .mini img{height:44px;max-width:100%;object-fit:contain;display:block;margin:0 auto 3px}
+.sm .txt{margin:0;font-size:14px}.bar{display:grid;grid-template-columns:150px 1fr 74px;gap:8px;align-items:center;font-size:14px;font-weight:600;margin:5px 0}.bar i{display:block;height:14px;border-radius:99px;background:#fff;overflow:hidden}.bar i b{display:block;height:100%;background:var(--c);border-radius:99px}.bar span{text-align:right;font-size:13px}
+.sm ol{margin:0;padding-left:22px}.sm li{margin:0 0 10px}.sm li b{font-size:16px}.sm li small{display:block;color:var(--soft);font-size:13.5px}
+@media (max-width:760px){.sm{grid-template-columns:1fr}.client{margin-left:0}}
+@media print{header,.credit,.noprint,.modal{display:none!important}html,body{height:auto!important;display:block!important;background:#fff!important}main{display:none!important}main#summary{display:block!important;padding:0;overflow:visible}.sm{gap:12px}.sm section{padding:12px 14px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:12mm}}
+</style>
+<main id="summary"></main>
 <div class="credit">Picture symbols from the Kid Link Occupational Therapy Self Rating Scale (Boardmaker PCS). Thinking skills check: twelve skill areas after Dawson &amp; Guare's executive skills model. The statements are written for this tool and are not a standardised questionnaire.</div>
-<div class="modal" id="modal"><div><p>Clear every pile, rating and goal?</p><div class="row"><button class="ghost" id="mNo" style="margin:0">Keep going</button><button class="dark" id="mYes">Start over</button></div></div></div>
+<div class="modal" id="modal"><div><p id="mText">Clear every pile, rating and goal?</p><div class="row"><button class="ghost" id="mNo" style="margin:0">Keep going</button><button class="dark" id="mYes">Yes</button></div></div></div>
 
 <script>
 const CATS={conv:['Conversation','#0f8f8c','#dff3f1'],friends:['Friends','#c9357f','#fbe3ef'],study:['TAFE & study','#2f5fc4','#e1eafb'],work:['Work','#d9661f','#fde9da'],feel:['Feelings','#7a3fb5','#eee3f8'],phone:['Phone & online','#2e8b3d','#e2f4e4'],out:['Out & about','#a87400','#fbf1cf']};
@@ -197,7 +212,29 @@ const KEY='goal-card-sort-v1';
 let S={areas:{},pile:{},hist:[],skills:{},goals:[],custom:[],view:'sort'};
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const $=i=>document.getElementById(i);
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const CK='sorted-clients-v1',VIEWS=['sort','skills','goals','summary'];
+const blank=()=>({areas:{},pile:{},hist:[],skills:{},scores:{},items:{},sk:0,goals:[],custom:[],view:'sort',cat:'conv'});
+function clients(){try{return JSON.parse(localStorage.getItem(CK))||{}}catch(e){return{}}}
+function putClients(c){try{localStorage.setItem(CK,JSON.stringify(c));return true}catch(e){return false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(S.client){const c=clients();c[S.client]={name:S.name,updated:Date.now(),data:S};putClients(c)}}
+const hasData=()=>Object.keys(S.pile).length||Object.keys(S.items||{}).length||S.goals.length;
+const day=t=>new Date(t).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
+function drawClient(){const c=clients(),ids=Object.keys(c).sort((a,b)=>c[b].updated-c[a].updated);
+  $('clientSel').innerHTML=(S.client?'':'<option value="">Not saved yet</option>')+ids.map(i=>`<option value="${i}" ${i===S.client?'selected':''}>${esc(c[i].name)} · ${day(c[i].updated)}</option>`).join('');
+  if(document.activeElement!==$('clientName'))$('clientName').value=S.name||'';
+  $('saveClient').textContent=S.client?'Rename':'Save';$('delClient').style.display=S.client?'':'none'}
+let mode='';function ask(m,text){mode=m;$('mText').textContent=text;$('modal').classList.add('on')}
+function fresh(){S=blank();sel=null;load({pile:{}});go('sort')}
+function drawSummary(){const sc=S.scores||{},r=ranks(),mini=p=>inPile(p).map(c=>`<div style="--c:${CATS[c.cat][1]}"><img src="img/${c.id}.webp" alt="">${esc(c.t)}</div>`).join('')||'<p class="txt">None.</p>';
+  const bars=SKILLS.map((s,i)=>{const v=sc[s[0]],c=SKC[i%SKC.length];return `<div class="bar" style="--c:${c[1]}">${esc(s[1])}<i><b style="width:${v?v/21*100:0}%"></b></i><span>${v?v+' / 21':'–'}${r.strong.includes(s)?' ▲':r.weak.includes(s)?' ▼':''}</span></div>`}).join('');
+  const goals=S.goals.map(g=>`<li><b>${esc(g.words||g.label)}</b>${g.words?`<small>Card: ${esc(g.label)}</small>`:''}<small>Now: ${g.rate||'–'} / 10 · First step: ${esc(g.step||'–')} · Who can help: ${esc(g.who||'–')}</small></li>`).join('');
+  $('summary').innerHTML=`<div class="sm"><div class="top"><div><h2>${esc(S.name||'Not saved yet')}</h2><p>Sorted summary · ${day(Date.now())}</p></div><div class="noprint"><button class="dark" id="printBtn">Print or save as PDF</button> <span id="printMsg" style="color:var(--soft);font-size:14px"></span></div></div>
+   <section style="background:var(--yes-t)"><h3>Yes, now (${inPile('yes').length})</h3><div class="mini">${mini('yes')}</div></section>
+   <section style="background:#fff;border:2px solid var(--line)"><h3>My goals</h3>${goals?`<ol>${goals}</ol>`:'<p class="txt">No goals picked yet.</p>'}</section>
+   <section style="background:var(--maybe-t)"><h3>Maybe (${inPile('maybe').length})</h3><div class="mini">${mini('maybe')}</div><h3 style="margin-top:14px">No (${inPile('no').length})</h3><p class="txt">${esc(inPile('no').map(c=>c.t).join(' · '))||'None.'}</p></section>
+   <section style="background:#f3f1ea"><h3>Thinking skills</h3>${Object.keys(sc).length?bars+'<p class="txt" style="margin-top:8px;color:var(--soft)">▲ strongest · ▼ weakest · informal check, not standardised</p>':'<p class="txt">Not done yet.</p>'}</section></div>`}
+addEventListener('beforeprint',drawSummary);
 function load(d){try{const j=d&&d.pile?d:JSON.parse(localStorage.getItem(KEY)||'null');if(j)S=Object.assign(S,j)}catch(e){}
   for(const k in CATS)if(!(k in S.areas))S.areas[k]=true}
 const inPile=p=>CARDS.filter(c=>S.pile[c.id]===p);
@@ -279,9 +316,9 @@ function drawGoals(){
 function summary(){return S.goals.map((g,i)=>`${i+1}. ${g.words||g.label}${g.words?` (card: ${g.label})`:''}\n   Now: ${g.rate||'-'}/10 | First step: ${g.step||'-'} | Who can help: ${g.who||'-'}`).join('\n')
   +'\n\nThinking skills check (each out of 21; informal, not standardised)\n'+SKILLS.map((s,i)=>`${OFF[i]}: ${(S.scores||{})[s[0]]??'-'}`).join('\n')+'\nStrongest: '+(ranks().strong.map(s=>s[1]).join(', ')||'-')+'\nWeakest: '+(ranks().weak.map(s=>s[1]).join(', ')||'-')}
 
-function redraw(){save();for(const v of['sort','skills','goals']){$(v).classList.toggle('on',S.view===v);$('tab-'+v).setAttribute('aria-selected',S.view===v)}
+function redraw(){save();if(!VIEWS.includes(S.view))S.view='sort';for(const v of VIEWS){$(v).classList.toggle('on',S.view===v);$('tab-'+v).setAttribute('aria-selected',S.view===v)}drawClient();
   $('goalCount').textContent=S.goals.length?S.goals.length+'/6':'';
-  ({sort:drawSort,skills:drawSkills,goals:drawGoals})[S.view]()}
+  ({sort:drawSort,skills:drawSkills,goals:drawGoals,summary:drawSummary})[S.view]()}
 function go(v){S.view=v;if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);redraw()}
 
 document.addEventListener('click',e=>{const dz=e.target.closest('[data-drop]');if(sel&&dz&&!e.target.closest('[data-card],[data-cat],[data-go]')){move(sel,dz.dataset.drop);return}
@@ -297,17 +334,21 @@ document.addEventListener('click',e=>{const dz=e.target.closest('[data-drop]');i
   else if(d.rm){S.goals.splice(+d.rm,1);redraw()}
   else if(d.rate){const g=S.goals[+d.rate];g.rate=g.rate===+d.n?undefined:+d.n;redraw()}
   else if(t.id==='copyBtn'){navigator.clipboard.writeText(summary()).then(()=>$('copyMsg').textContent='Copied. Paste it into your notes.',()=>$('copyMsg').textContent='Copy was blocked. Select the goals and copy by hand.')}
-  else if(t.id==='resetBtn')$('modal').classList.add('on');
+  else if(t.id==='saveClient'){const n=$('clientName').value.trim();$('clientName').classList.toggle('bad',!n);if(!n)return;if(!S.client)S.client='c'+Date.now();S.name=n;redraw()}
+  else if(t.id==='newClient'){if(!S.client&&hasData())ask('new','This session is not saved. Clear it and start a new one?');else fresh()}
+  else if(t.id==='delClient')ask('del','Delete '+(S.name||'this client')+' from this browser? This cannot be undone.');
+  else if(t.id==='printBtn'){try{window.print()}catch(e){}$('printMsg').textContent='If nothing opens, use the GitHub link and try again.'}
   else if(t.id==='mNo')$('modal').classList.remove('on');
-  else if(t.id==='mYes'){S={areas:{},pile:{},hist:[],skills:{},scores:{},items:{},sk:0,goals:[],custom:[],view:'sort',cat:'conv'};sel=null;load({pile:{}});$('modal').classList.remove('on');go('sort')}
+  else if(t.id==='mYes'){if(mode==='del'&&S.client){const c=clients();delete c[S.client];putClients(c)}$('modal').classList.remove('on');fresh()}
 });
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d.g){S.goals[+d.g][d.f]=e.target.value;save()}
   else if(d.score){const n=+e.target.value,ok=Number.isInteger(n)&&n>=3&&n<=21;S.scores=S.scores||{};if(ok)S.scores[d.score]=n;else delete S.scores[d.score];{const i=SKILLS.findIndex(x=>x[0]===d.score);S.items=S.items||{};for(const j of[1,2,3]){delete S.items[i*3+j]}document.querySelectorAll(`[data-item="${i*3+1}"],[data-item="${i*3+2}"],[data-item="${i*3+3}"]`).forEach(b=>b.setAttribute('aria-pressed','false'))}e.target.classList.toggle('bad',!ok&&e.target.value!=='');const w=new Set(ranks().weak.map(x=>'sk-'+x[0]));S.goals=S.goals.filter(g=>!g.key.startsWith('sk-')||w.has(g.key));save();skillSum()}});
+document.addEventListener('change',e=>{if(e.target.id!=='clientSel'||!e.target.value)return;const c=clients()[e.target.value];if(c){S=Object.assign(blank(),c.data);sel=null;redraw()}});
 document.addEventListener('submit',e=>{e.preventDefault();const v=$('addText').value.trim();if(!v)return;S.custom.push(v);if(S.goals.length<6)S.goals.push({key:'x-'+(S.custom.length-1),label:v,cat:'out'});redraw()});
 document.addEventListener('keydown',e=>{if(S.view!=='sort'||e.target.matches('input')||e.metaKey||e.ctrlKey)return;const m={1:'yes',2:'maybe',3:'no'}[e.key];if(m){const id=sel||left(S.cat)[0]?.id;if(id)move(id,m)}else if(e.key==='z')undo()});
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['sort','skills','goals'].includes(v)&&v!==S.view)go(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==S.view)go(v)});
 addEventListener('claude:export',e=>e.detail.setRows('#goalList',S.goals.map((g,i)=>({Rank:String(i+1),Card:g.label,'My goal':g.words||'','Now (1-10)':g.rate?String(g.rate):'','First step':g.step||'','Who can help':g.who||''}))));
-function start(d){load(d);const h=location.hash.slice(1);if(['sort','skills','goals'].includes(h))S.view=h;redraw()}
+function start(d){load(d);const h=location.hash.slice(1);if(VIEWS.includes(h))S.view=h;redraw()}
 window.claude?.hot?.snapshot(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script>
