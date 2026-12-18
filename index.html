@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorted</title>
+<meta name="claude:search" content="A picture card sort for setting communication goals with a teen or young adult. Drag symbol cards, grouped by area, into Yes now, Maybe and No piles, rate 36 everyday statements on 1 to 7 sliders to see strongest and weakest thinking skills, then pick and rank up to six goals with a 1 to 10 rating, first step and who can help. Bright tinted boxes on white; similar to a goal setting card sort or self rating scale.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{ /* layout: one screen. left = the card in hand, right = three piles; tabs swap to skills and goals */
+  --ink:#1f2230; --soft:#5b6072; --paper:#fbfaf7; --line:#e4e1d8; --card:#fff;
+  --yes:#1e8a4c; --yes-t:#dff3e6; --maybe:#b97a00; --maybe-t:#fdf0c8; --no:#c2416b; --no-t:#fbe1ea;
+  --display:"Bricolage Grotesque","Trebuchet MS",sans-serif; --body:"Figtree","Segoe UI",system-ui,sans-serif;
+  color-scheme:light}
+*{box-sizing:border-box} html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:500 16px/1.4 var(--body);display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer} button:focus-visible,input:focus-visible{outline:3px solid #2f5fc4;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:2px solid var(--line);background:var(--card)}
+h1{font:800 22px/1 var(--display);margin:0 8px 0 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:2px solid var(--ink);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:700}
+.tab[aria-selected=true]{background:var(--ink);color:#fff}
+.tab b{font-weight:700;opacity:.7;margin-left:4px}
+.ghost{margin-left:auto;border:2px solid var(--line);background:none;border-radius:999px;padding:6px 12px;color:var(--soft);font-weight:600}
+</style>
+<header>
+  <h1>Sorted</h1>
+  <nav class="tabs" role="tablist">
+    <button class="tab" id="tab-sort" role="tab" data-v="sort">1 · Sort the cards</button>
+    <button class="tab" id="tab-skills" role="tab" data-v="skills">2 · Thinking skills</button>
+    <button class="tab" id="tab-goals" role="tab" data-v="goals">3 · My goals <b id="goalCount"></b></button>
+  </nav>
+  <button class="ghost" id="resetBtn">Start over</button>
+</header>
+
+<style>
+main{flex:1;min-height:0;padding:12px 16px;display:none}
+main.on{display:block}
+#sort.on{display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.15fr);gap:14px}
+.col{min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:2px solid var(--c);background:var(--card);color:var(--c);border-radius:999px;padding:3px 11px;font-weight:700;font-size:14px}
+.chip[aria-pressed=true]{background:var(--c);color:#fff}
+.hand{flex:1;min-height:0;background:var(--t);border:3px solid var(--c);border-radius:22px;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.hand .pill{background:var(--c);color:#fff;border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.hand .pic{flex:1;min-height:90px;width:100%;background:#fff;border-radius:16px;display:flex;align-items:center;justify-content:center;padding:12px}
+.hand .pic{position:relative}.hand img{position:absolute;inset:12px;width:calc(100% - 24px);height:calc(100% - 24px);object-fit:contain}
+.hand h2{font:800 clamp(22px,3.2vw,34px)/1.12 var(--display);margin:0;text-wrap:balance}
+.hand .left{color:var(--soft);font-weight:600;font-size:14px}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.btns button{border:0;border-radius:16px;padding:14px 6px;font:800 20px/1.1 var(--display);color:#fff}
+.btns small{display:block;font:600 12px/1.2 var(--body);opacity:.9;margin-top:3px}
+.b-yes{background:var(--yes)}.b-maybe{background:var(--maybe)}.b-no{background:var(--no)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--soft);font-size:14px}
+.link{background:none;border:0;text-decoration:underline;color:var(--soft);font-weight:600;padding:4px}
+.pile{flex:1;min-height:92px;border-radius:18px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.pile h3{margin:0;font:800 18px/1 var(--display);display:flex;justify-content:space-between;align-items:baseline}
+.pile h3 span{font:600 13px var(--body);opacity:.8}
+.p-yes{background:var(--yes-t);color:#0f5a30}.p-maybe{background:var(--maybe-t);color:#6d4800}.p-no{background:var(--no-t);color:#8a2247}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;overflow-y:auto;align-content:start}
+.th{background:#fff;border:2px solid transparent;border-radius:12px;padding:5px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink);font-size:11.5px;line-height:1.15;font-weight:600;text-align:center;border-bottom:4px solid var(--c)}
+.th img{height:44px;max-width:100%;object-fit:contain}
+.th:hover{border-color:var(--ink)}
+.empty{font-size:13px;opacity:.75;font-weight:500}
+.done{font:800 26px/1.15 var(--display);margin:0}
+@media (max-width:760px){body{display:block}html,body{height:auto}#sort.on{grid-template-columns:1fr}.hand .pic{height:38vh;flex:none}.pile{flex:none;max-height:260px}}
+</style>
+<style>
+.chip i{font-style:normal;font-weight:600;opacity:.8;margin-left:2px}
+.grid{flex:1;min-height:0;overflow-y:auto;background:var(--t);border:3px solid var(--c);border-radius:22px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:8px;align-content:start}
+[data-card]{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.th.big{font-size:14px;line-height:1.18;padding:8px 6px 7px;border-radius:14px;gap:6px}
+.th.big img{height:74px}
+.th.sel{border-color:var(--ink);box-shadow:0 0 0 3px var(--ink)}
+.ghostdrag{position:fixed;z-index:50;pointer-events:none;margin:0;box-shadow:0 12px 28px #1f223055;cursor:grabbing}
+.pile{border:3px dashed transparent}
+.pile.over,.grid.over{border-color:var(--ink);border-style:dashed}
+.pile h3 span{font-weight:600}
+.alldone{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 10px;text-align:center}
+@media (max-width:760px){.grid{flex:none;max-height:none}}
+</style>
+<main id="sort"></main>
+
+<style>
+#skills .intro,#goals .intro{margin:0 0 10px;color:var(--soft);max-width:65ch}
+.sk{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.skc{background:var(--t);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.skc h3{margin:0;font:800 19px/1.1 var(--display);color:var(--c)}
+.skc p{margin:0;font-size:15px}.skc .eg{flex:1;font-size:13.5px;background:#fff;border-radius:10px;padding:6px 9px;color:var(--soft)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.seg button{background:#fff;border:2px solid var(--c);color:var(--c);border-radius:10px;padding:6px 2px;font-weight:700;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--c);color:#fff}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.sum div{border-radius:16px;padding:10px 14px}.sum b{font:800 16px var(--display);display:block}
+@media (max-width:600px){.sum{grid-template-columns:1fr}}
+.skc h3{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.tag{font:700 11.5px var(--body);border-radius:999px;padding:2px 8px;white-space:nowrap}.tag.st{background:var(--yes);color:#fff}.tag.wk{background:var(--no);color:#fff}
+.it{display:flex;align-items:center;gap:4px}.it b{width:22px;font-size:13px;color:var(--soft)}.it button{flex:1;min-width:0;height:30px;border-radius:8px;border:2px solid var(--c);background:#fff;color:var(--c);font-weight:700;font-size:14px;padding:0}.it button[aria-pressed=true]{background:var(--c);color:#fff}
+.q{background:#fff;border-radius:12px;padding:8px 9px;display:flex;flex-direction:column;gap:6px}.q p{font-size:15px;font-weight:600;line-height:1.25}.skc .off{margin-top:0}#skDone{font-weight:700;color:var(--ink)}
+#skills.on{display:grid;grid-template-columns:minmax(270px,.75fr) minmax(360px,1.6fr);gap:14px}
+.rail{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
+.rts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rt{background:var(--t);border:3px solid transparent;border-radius:14px;padding:8px 10px;text-align:left;display:grid;grid-template-columns:1fr auto;gap:0 6px;align-items:center}
+.rt b{font:800 15px/1.15 var(--display);color:var(--c);grid-column:1/-1}.rt small{font-size:12.5px;font-weight:600;color:var(--soft)}
+.rt[aria-pressed=true]{border-color:var(--c);background:#fff}
+.rail .sum{grid-template-columns:1fr;margin:0;gap:6px}.rail .sum div{font-size:14px;padding:8px 12px}
+.det{background:var(--t);border:3px solid var(--c);border-radius:24px;padding:18px 22px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+.det header{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}
+.det h2{font:800 clamp(26px,3vw,36px)/1.05 var(--display);color:var(--c);margin:0;grid-row:1}.det header p{margin:0;grid-column:1/-1;font-size:17px}
+.det .step{grid-row:1;grid-column:2;background:var(--c);color:#fff;border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px}
+.det .how{margin:0;font-weight:700;color:var(--soft);font-size:14px}
+.det .q{flex:1;justify-content:center;padding:12px 16px;border-radius:18px;gap:8px}.det .q p{font-size:clamp(17px,1.7vw,21px);margin:0}
+.sl{display:flex;align-items:flex-start;gap:14px}.trk{flex:1;min-width:0}
+.sl input{-webkit-appearance:none;appearance:none;width:100%;height:18px;margin:8px 0 2px;border-radius:99px;border:2px solid var(--c);background:linear-gradient(to right,var(--c) var(--p),var(--t) var(--p));cursor:pointer}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;border:5px solid var(--c);box-shadow:0 2px 6px #1f223040}
+.sl input::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:5px solid var(--c);box-shadow:0 2px 6px #1f223040}
+.sl input.unset{background:var(--t);border-style:dashed}.sl input.unset::-webkit-slider-thumb{border-color:#b9bcc6}.sl input.unset::-moz-range-thumb{border-color:#b9bcc6}
+.nums{display:flex;justify-content:space-between;padding:0 12px;font-size:12.5px;font-weight:700;color:var(--soft)}
+.sl output{width:46px;height:46px;flex:none;border-radius:50%;background:var(--c);color:#fff;font:800 22px/46px var(--display);text-align:center}
+.sl input.unset~.nums{opacity:.7}.sl:has(input.unset) output{background:#fff;color:var(--soft);box-shadow:inset 0 0 0 2px var(--line)}
+.ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--soft);font-weight:600;margin-right:60px}
+.det footer{display:flex;justify-content:space-between;gap:10px}
+@media (max-width:760px){#skills.on{grid-template-columns:1fr}.det{padding:14px}}
+.det header{background:none;border:0;padding:0}
+main{padding:22px 28px}#sort.on,#skills.on,#goals.on{gap:26px}.col{gap:16px}
+header{padding:14px 28px}.credit{padding:6px 28px 12px}
+.rail{gap:18px}.rts{gap:10px}.rt{padding:12px 14px;gap:3px 6px;border-radius:16px}.rail .sum{gap:10px}.rail .sum div{padding:12px 16px}
+.det{padding:28px 34px;gap:20px}.det .q{padding:18px 24px;gap:12px}.det header{gap:6px 10px}
+.grid{padding:16px;gap:12px}.th.big{padding:12px 8px 10px}.pile{padding:14px 16px;gap:10px}.thumbs{gap:8px}.chips{gap:8px}.chip{padding:5px 14px}
+.box{padding:20px}.g{padding:16px;gap:12px 14px;margin-top:12px}.cands{gap:10px;margin:12px 0}
+@media (max-width:760px){main{padding:14px 16px}header{padding:10px 16px}.det{padding:16px}}
+main{overflow-y:auto}.sk{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.skc .eg{flex:0 1 auto}
+.skc .off{font-size:12.5px;font-weight:700;color:var(--soft);margin-top:-4px}
+.score{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--c)}
+.score input{width:74px;font:800 22px var(--display);text-align:center;border:2px solid var(--c);border-radius:10px;padding:4px;background:#fff;color:var(--ink)}
+.score input.bad{border-color:#c0392b;background:#fdecea}.score span{color:var(--soft);font-weight:600}
+</style>
+<main id="skills"></main>
+
+<style>
+#goals.on{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(340px,1.4fr);gap:14px}
+.box{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px;min-height:0;overflow-y:auto}
+.box h2{font:800 20px/1.1 var(--display);margin:0 0 4px}
+.cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin:8px 0}
+.th[aria-pressed=true]{outline:3px solid var(--ink);opacity:.55}
+.add{display:flex;gap:6px}.add input{flex:1;min-width:0}
+input[type=text]{font:inherit;border:2px solid var(--line);border-radius:10px;padding:7px 9px;background:#fff;color:var(--ink);width:100%}
+.dark{background:var(--ink);color:#fff;border:0;border-radius:999px;padding:8px 16px;font-weight:700;white-space:nowrap}
+.g{background:var(--t);border-radius:16px;padding:10px;display:grid;grid-template-columns:44px 1fr 1fr;gap:8px 10px;margin-top:8px;align-items:start}
+.g .n{font:800 30px/1 var(--display);color:var(--c);text-align:center;grid-row:1/span 4}
+.g .n button{display:block;margin:2px auto 0;background:#fff;border:0;border-radius:8px;width:30px;height:24px;font-size:13px}
+.g .head{grid-column:2/4;display:flex;gap:8px;align-items:center;font-weight:700}
+.g .head img{height:38px;background:#fff;border-radius:8px;padding:2px}
+.g .head .x{margin-left:auto;background:#fff;border:0;border-radius:8px;padding:3px 9px;font-weight:700}
+.g label{font-size:12.5px;font-weight:700;color:var(--soft);display:flex;flex-direction:column;gap:3px}
+.g .wide{grid-column:2/4}
+.rate{display:flex;gap:4px;flex-wrap:wrap}
+.rate button{width:30px;height:30px;border-radius:50%;border:2px solid var(--c);background:#fff;color:var(--c);font-weight:700;font-size:13px;padding:0}
+.rate button[aria-pressed=true]{background:var(--c);color:#fff}
+.foot{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copyMsg{color:var(--soft);font-size:14px}
+@media (max-width:760px){#goals.on{grid-template-columns:1fr}.g{grid-template-columns:36px 1fr}.g .head,.g .wide{grid-column:2}}
+.credit{font-size:11.5px;color:var(--soft);padding:4px 16px 8px}
+.modal{position:fixed;inset:0;background:#1f223088;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}.modal div{background:#fff;border-radius:18px;padding:18px;max-width:340px;display:flex;flex-direction:column;gap:12px}
+.modal p{margin:0;font-weight:600}.modal .row{justify-content:flex-end}
+</style>
+<main id="goals"></main>
+<div class="credit">Picture symbols from the Kid Link Occupational Therapy Self Rating Scale (Boardmaker PCS). Thinking skills check: twelve skill areas after Dawson &amp; Guare's executive skills model. The statements are written for this tool and are not a standardised questionnaire.</div>
+<div class="modal" id="modal"><div><p>Clear every pile, rating and goal?</p><div class="row"><button class="ghost" id="mNo" style="margin:0">Keep going</button><button class="dark" id="mYes">Start over</button></div></div></div>
+
+<script>
+const CATS={conv:['Conversation','#0f8f8c','#dff3f1'],friends:['Friends','#c9357f','#fbe3ef'],study:['TAFE & study','#2f5fc4','#e1eafb'],work:['Work','#d9661f','#fde9da'],feel:['Feelings','#7a3fb5','#eee3f8'],phone:['Phone & online','#2e8b3d','#e2f4e4'],out:['Out & about','#a87400','#fbf1cf']};
+const CARDS=[{"id": "c01", "cat": "conv", "t": "Starting a conversation with someone I know"}, {"id": "c02", "cat": "conv", "t": "Starting a conversation with someone new"}, {"id": "c03", "cat": "conv", "t": "Understanding people's tone of voice"}, {"id": "c04", "cat": "conv", "t": "Reading body language"}, {"id": "c05", "cat": "conv", "t": "Asking questions"}, {"id": "c06", "cat": "conv", "t": "Answering questions"}, {"id": "c07", "cat": "conv", "t": "Small talk"}, {"id": "c08", "cat": "conv", "t": "Talking about things I'm into"}, {"id": "c09", "cat": "conv", "t": "Talking about things I'm not into"}, {"id": "c10", "cat": "conv", "t": "Staying focused in a conversation"}, {"id": "c11", "cat": "conv", "t": "Following a group conversation"}, {"id": "c12", "cat": "conv", "t": "Changing my tone of voice"}, {"id": "c13", "cat": "conv", "t": "Understanding what people are saying"}, {"id": "c14", "cat": "conv", "t": "Getting jokes"}, {"id": "c15", "cat": "conv", "t": "Getting sarcasm"}, {"id": "c16", "cat": "friends", "t": "Knowing who my friends are"}, {"id": "c17", "cat": "friends", "t": "Knowing what I look for in a friend"}, {"id": "c18", "cat": "friends", "t": "Talking to my friends"}, {"id": "c19", "cat": "friends", "t": "Telling my friends how I'm feeling"}, {"id": "c20", "cat": "friends", "t": "Knowing how my friends are feeling"}, {"id": "c21", "cat": "friends", "t": "Showing interest by asking questions"}, {"id": "c22", "cat": "friends", "t": "Making plans to hang out"}, {"id": "c23", "cat": "friends", "t": "Hanging out with friends at home"}, {"id": "c24", "cat": "friends", "t": "Sorting out a disagreement"}, {"id": "c25", "cat": "friends", "t": "Compromising"}, {"id": "c26", "cat": "friends", "t": "Having fun with my friends"}, {"id": "c27", "cat": "study", "t": "Getting to class on time"}, {"id": "c28", "cat": "study", "t": "Focusing"}, {"id": "c29", "cat": "study", "t": "Following instructions"}, {"id": "c30", "cat": "study", "t": "Moving from one task to the next"}, {"id": "c31", "cat": "study", "t": "Knowing when I need help"}, {"id": "c32", "cat": "study", "t": "Asking for help"}, {"id": "c33", "cat": "study", "t": "Socialising with classmates"}, {"id": "c34", "cat": "study", "t": "Working in a group"}, {"id": "c35", "cat": "study", "t": "Sharing my ideas"}, {"id": "c36", "cat": "study", "t": "Having different teachers"}, {"id": "c37", "cat": "study", "t": "Understanding my teacher"}, {"id": "c38", "cat": "study", "t": "Knowing when I need a break"}, {"id": "c39", "cat": "study", "t": "Asking for a break"}, {"id": "c40", "cat": "study", "t": "Knowing what assignments I have"}, {"id": "c41", "cat": "study", "t": "Getting started on assignments"}, {"id": "c42", "cat": "study", "t": "Finishing assignments on time"}, {"id": "c43", "cat": "study", "t": "Handing in my work"}, {"id": "c44", "cat": "study", "t": "Thinking of ideas for writing"}, {"id": "c45", "cat": "study", "t": "Getting started on writing"}, {"id": "c46", "cat": "study", "t": "Finishing my writing"}, {"id": "c47", "cat": "study", "t": "Keeping track of my ideas"}, {"id": "c48", "cat": "study", "t": "Writing a plan"}, {"id": "c49", "cat": "study", "t": "Writing a letter or email"}, {"id": "c50", "cat": "work", "t": "Searching for jobs"}, {"id": "c51", "cat": "work", "t": "Applying for jobs"}, {"id": "c52", "cat": "work", "t": "Writing a resume"}, {"id": "c53", "cat": "work", "t": "Going to a job interview"}, {"id": "c54", "cat": "work", "t": "Getting to work on time"}, {"id": "c55", "cat": "work", "t": "Getting started on tasks"}, {"id": "c56", "cat": "work", "t": "Talking to my boss"}, {"id": "c57", "cat": "work", "t": "Talking with coworkers"}, {"id": "c58", "cat": "work", "t": "Talking with customers"}, {"id": "c59", "cat": "work", "t": "Knowing my roster"}, {"id": "c60", "cat": "work", "t": "Knowing when I need help at work"}, {"id": "c61", "cat": "work", "t": "Asking for help at work"}, {"id": "c62", "cat": "work", "t": "Calling in sick"}, {"id": "c63", "cat": "feel", "t": "Noticing how I'm feeling"}, {"id": "c64", "cat": "feel", "t": "Noticing my body clues"}, {"id": "c65", "cat": "feel", "t": "Talking about feelings"}, {"id": "c66", "cat": "feel", "t": "Talking about uncomfortable feelings"}, {"id": "c67", "cat": "feel", "t": "Telling people I know how I feel"}, {"id": "c68", "cat": "feel", "t": "Telling people I don't know well how I feel"}, {"id": "c69", "cat": "feel", "t": "Working out how others are feeling"}, {"id": "c70", "cat": "feel", "t": "Knowing what helps me calm down"}, {"id": "c71", "cat": "feel", "t": "Using my strategies"}, {"id": "c72", "cat": "feel", "t": "Noticing when I need help"}, {"id": "c73", "cat": "feel", "t": "Hearing opinions different to mine"}, {"id": "c74", "cat": "phone", "t": "Making a call"}, {"id": "c75", "cat": "phone", "t": "Texting someone"}, {"id": "c76", "cat": "phone", "t": "Finding contacts"}, {"id": "c77", "cat": "phone", "t": "Using maps"}, {"id": "c78", "cat": "phone", "t": "Messaging people"}, {"id": "c79", "cat": "phone", "t": "Knowing when something doesn't feel safe"}, {"id": "c80", "cat": "phone", "t": "Saying no if something feels wrong"}, {"id": "c81", "cat": "phone", "t": "Keeping my personal information safe online"}, {"id": "c82", "cat": "phone", "t": "Talking only to people I know online"}, {"id": "c83", "cat": "phone", "t": "Telling someone I trust if I see something upsetting online"}, {"id": "c84", "cat": "out", "t": "Planning my trip"}, {"id": "c85", "cat": "out", "t": "Reading a timetable"}, {"id": "c86", "cat": "out", "t": "Being around other people"}, {"id": "c87", "cat": "out", "t": "Asking for help when I'm out"}, {"id": "c88", "cat": "out", "t": "Knowing who I can ask for help"}, {"id": "c89", "cat": "out", "t": "Making a plan"}, {"id": "c90", "cat": "out", "t": "Going to the shops"}, {"id": "c91", "cat": "out", "t": "Going to the doctor"}, {"id": "c92", "cat": "out", "t": "Going to events"}, {"id": "c93", "cat": "out", "t": "Paying for things"}];
+const SKILLS=[
+ ['stop','Stop and think','Thinking before I say or do something.',"waiting for my turn to talk, or not sending an angry text straight away"],
+ ['mem','Remembering','Keeping things in my head while I am busy doing something else.',"remembering what the teacher said while I write it down"],
+ ['feel','Handling feelings','Getting on with things even when I am upset or annoyed.',"finishing my shift after a customer was rude"],
+ ['start','Getting started','Starting a job without putting it off.',"opening the assignment the day I get it"],
+ ['focus','Staying focused','Sticking with something, even when it is boring or I get interrupted.',"getting back to study after checking my phone"],
+ ['plan','Planning','Working out the steps and what matters most.',"breaking an assignment into steps and doing the urgent part first"],
+ ['org','Being organised','Keeping track of my stuff, my notes and my work.',"knowing where my notes, keys and charger are"],
+ ['time','Managing time','Knowing how long things take and turning up on time.',"leaving early enough to catch the bus to TAFE"],
+ ['flex','Being flexible','Coping when plans change or something unexpected happens.',"a class gets moved or my shift changes"],
+ ['check','Checking myself','Noticing how I am going and what I could do differently.',"noticing I'm talking too long, or checking my work before I hand it in"],
+ ['stick','Sticking at goals','Keeping at something that takes a long time to pay off.',"finishing my course, or saving up for something"],
+ ['press','Handling pressure','Coping when there is a lot going on or I am not sure what will happen.',"exam week, or a really busy shift"]];
+const SKC=Object.values(CATS);
+const byId=Object.fromEntries(CARDS.map(c=>[c.id,c]));
+const KEY='goal-card-sort-v1';
+let S={areas:{},pile:{},hist:[],skills:{},goals:[],custom:[],view:'sort'};
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const $=i=>document.getElementById(i);
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(d){try{const j=d&&d.pile?d:JSON.parse(localStorage.getItem(KEY)||'null');if(j)S=Object.assign(S,j)}catch(e){}
+  for(const k in CATS)if(!(k in S.areas))S.areas[k]=true}
+const inPile=p=>CARDS.filter(c=>S.pile[c.id]===p);
+const sty=cat=>`--c:${CATS[cat][1]};--t:${CATS[cat][2]}`;
+const thumb=(c,attr='')=>`<button class="th" style="${sty(c.cat)}" ${attr}><img src="img/${c.id}.webp" alt="">${esc(c.t)}</button>`;
+
+let sel=null,drag=null,dragged=false;
+const left=k=>CARDS.filter(c=>c.cat===k&&!S.pile[c.id]);
+const card=(c,big)=>`<button class="th${big?' big':''}${sel===c.id?' sel':''}" style="${sty(c.cat)}" data-card="${c.id}"><img src="img/${c.id}.webp" alt="" draggable="false">${esc(c.t)}</button>`;
+function drawSort(){
+  if(!CATS[S.cat])S.cat='conv';
+  const l=left(S.cat),v=CATS[S.cat],next=Object.keys(CATS).find(k=>left(k).length);
+  const chips=Object.entries(CATS).map(([k,x])=>{const n=left(k).length;return `<button class="chip" style="--c:${x[1]}" data-cat="${k}" aria-pressed="${S.cat===k}">${esc(x[0])} <i>${n||'✓'}</i></button>`}).join('');
+  const grid=l.length?l.map(c=>card(c,1)).join(''):`<div class="alldone"><p class="done">${esc(v[0])} is sorted.</p>${next?`<button class="dark" data-cat="${next}">Next: ${esc(CATS[next][0])}</button>`:'<button class="dark" data-go="skills">Next: thinking skills</button>'}</div>`;
+  const pile=(p,name,sub)=>{const x=inPile(p);return `<section class="pile p-${p}" data-drop="${p}"><h3>${name}<span>${sub} · ${x.length}</span></h3><div class="thumbs">${x.map(c=>card(c)).join('')||'<span class="empty">Drop cards here</span>'}</div></section>`};
+  $('sort').innerHTML=`<div class="col"><div class="chips">${chips}</div><div class="grid" style="${sty(S.cat)}" data-drop="deck">${grid}</div>
+   <div class="row"><span>${sel?'Now tap a pile.':'Drag a card into a pile. Or tap a card, then tap a pile.'}</span><button class="link" id="undo" ${S.hist.length?'':'disabled'}>Undo</button></div></div>
+   <div class="col">${pile('yes','Yes, now','I want to work on this')}${pile('maybe','Maybe','not sure yet')}${pile('no','No','not right now')}</div>`;
+}
+function move(id,dest){if(!byId[id])return;const was=S.pile[id];if((was||'deck')===dest){sel=null;redraw();return}
+  if(dest==='deck')delete S.pile[id];else S.pile[id]=dest;
+  if(dest!=='yes')S.goals=S.goals.filter(g=>g.key!==id);
+  S.hist.push([id,was||null]);sel=null;redraw()}
+function undo(){const h=S.hist.pop();if(!h)return;const[id,was]=Array.isArray(h)?h:[h,null];if(was)S.pile[id]=was;else delete S.pile[id];if(S.pile[id]!=='yes')S.goals=S.goals.filter(g=>g.key!==id);redraw()}
+function endDrag(){if(!drag)return;drag.ghost?.remove();drag.el.style.opacity='';document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));drag=null}
+document.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-card]');if(!el||e.button>0)return;drag={id:el.dataset.card,el,x:e.clientX,y:e.clientY,on:false};dragged=false});
+document.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.on){if(dx*dx+dy*dy<49)return;drag.on=true;dragged=true;const r=drag.el.getBoundingClientRect();const g=drag.el.cloneNode(true);g.classList.add('ghostdrag');g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);drag.ghost=g;drag.el.style.opacity='.25'}
+  drag.ghost.style.transform=`translate(${dx}px,${dy}px) rotate(-3deg) scale(1.06)`;
+  const z=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-drop]');document.querySelectorAll('.over').forEach(x=>x!==z&&x.classList.remove('over'));z?.classList.add('over');drag.zone=z});
+document.addEventListener('pointerup',()=>{if(!drag)return;const d=drag;endDrag();if(d.on&&d.zone)move(d.id,d.zone.dataset.drop)});
+document.addEventListener('pointercancel',endDrag);
+
+const OFF=['Response inhibition','Working memory','Emotional control','Task initiation','Sustained attention','Planning and prioritising','Organisation','Time management','Flexibility','Metacognition','Goal-directed persistence','Stress tolerance'];
+function ranks(){const sc=S.scores||{},e=SKILLS.filter(s=>sc[s[0]]>=3);if(e.length<4)return{strong:[],weak:[]};
+  const v=e.map(s=>sc[s[0]]).sort((x,y)=>x-y),lo=v[2],hi=v[v.length-3];if(lo>=hi&&v[0]===v[v.length-1])return{strong:[],weak:[]};
+  return{strong:e.filter(s=>sc[s[0]]>=hi&&sc[s[0]]>lo),weak:e.filter(s=>sc[s[0]]<=lo&&sc[s[0]]<hi)}}
+function skillSum(){const r=ranks(),sc=S.scores||{},n=SKILLS.filter(s=>sc[s[0]]>=3).length;
+  const li=l=>l.map(s=>`${s[1]} (${sc[s[0]]})`).join(', ')||(n<4?'Shows once four skills are scored':'none');
+  $('skStrong').textContent=li(r.strong);$('skWeak').textContent=li(r.weak);
+  SKILLS.forEach(s=>{const el=$('tag-'+s[0]);el.textContent=r.strong.includes(s)?'Strength':r.weak.includes(s)?'To work on':'';el.className='tag '+(r.strong.includes(s)?'st':r.weak.includes(s)?'wk':'')})}
+const Q={"stop": ["I wait for the other person to finish before I talk.", "I stop and think before I hit send on a message.", "I can hold back from doing something I know I'll regret."], "mem": ["I remember instructions without needing them repeated.", "I remember what I need to bring to class or work.", "I can keep a few steps in my head while I do them."], "feel": ["I can keep working when something has annoyed me.", "I calm down fairly quickly after getting upset.", "I can take feedback without it wrecking my day."], "start": ["I start assignments well before they're due.", "I can get going on a boring job without being pushed.", "When I get a task, I know how to make a start."], "focus": ["I can keep my mind on class or work until it's finished.", "I can ignore my phone when I need to concentrate.", "After a distraction, I get back on track quickly."], "plan": ["I can break a big assignment into smaller steps.", "When I have lots to do, I know what to do first.", "I work out what I need before I begin."], "org": ["I can find my notes and files when I need them.", "My bag, desk or room is tidy enough that I don't lose things.", "I have a system for keeping track of my work."], "time": ["I get to class, work and appointments on time.", "I'm good at guessing how long a job will take.", "I finish things by the deadline."], "flex": ["I cope okay when plans change at the last minute.", "If my first idea doesn't work, I can try another way.", "I'm okay with doing things differently from how I usually do them."], "check": ["I check my work for mistakes before I hand it in.", "I notice when something isn't working and change what I'm doing.", "I can tell how well I went on a task."], "stick": ["I keep working towards a goal even when it takes months.", "I can skip something fun now to get something bigger later.", "I finish what I start."], "press": ["I stay calm when I've got a lot due at once.", "I can still think clearly when I'm under pressure.", "I cope okay when I don't know what's going to happen."]};
+const ans=i=>[1,2,3].filter(j=>(S.items||{})[i*3+j]).length;
+const totTxt=i=>{const k=SKILLS[i][0];return (S.scores||{})[k]?S.scores[k]+' / 21':ans(i)+' of 3'};
+function drawSkills(){const it=S.items||{},i=Math.min(Math.max(S.sk|0,0),11),s=SKILLS[i],col=SKC[i%SKC.length];S.sk=i;
+  const rail=SKILLS.map((x,j)=>{const c=SKC[j%SKC.length];return `<button class="rt" style="--c:${c[1]};--t:${c[2]}" data-skill="${j}" aria-pressed="${j===i}"><b>${esc(x[1])}</b><small id="tot-${x[0]}">${totTxt(j)}</small><span class="tag" id="tag-${x[0]}"></span></button>`}).join('');
+  $('skills').innerHTML=`<div class="rail"><p class="intro">Twelve thinking skills, three questions each. <span id="skDone">${Object.keys(it).length} of 36 done.</span></p><div class="rts">${rail}</div>
+   <div class="sum"><div style="background:var(--yes-t)"><b>Strongest</b><span id="skStrong"></span></div><div style="background:var(--no-t)"><b>Weakest</b><span id="skWeak"></span></div></div></div>
+  <section class="det" style="--c:${col[1]};--t:${col[2]}"><header><span class="step">${i+1} of 12</span><h2>${esc(s[1])}</h2><p>${esc(s[2])}</p></header>
+   <p class="how">How much is this like you? Slide the bar.</p>
+   ${Q[s[0]].map((q,j)=>{const n=i*3+j+1,v=it[n];return `<div class="q"><p>${esc(q)}</p><div class="sl"><div class="trk"><input type="range" min="1" max="7" step="1" id="sl-${n}" data-slide="${n}" value="${v||4}" class="${v?'':'unset'}" style="--p:${((v||4)-1)/6*100}%" aria-label="${esc(q)}"><div class="nums"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div></div><output id="out-${n}">${v||'?'}</output></div><div class="ends"><span>not like me at all</span><span>just like me</span></div></div>`}).join('')}
+   <footer><button class="ghost" data-skill="${i-1}" ${i?'':'disabled'} style="margin:0">Back</button>${i<11?`<button class="dark" data-skill="${i+1}">Next: ${esc(SKILLS[i+1][1])}</button>`:'<button class="dark" data-go="goals">Next: my goals</button>'}</footer></section>`;
+  skillSum()}
+function setItem(n,v){S.items=S.items||{};S.scores=S.scores||{};const i=Math.floor((n-1)/3),k=SKILLS[i][0];S.items[n]=v;
+  const t=[1,2,3].map(j=>S.items[i*3+j]);if(t.every(Boolean))S.scores[k]=t[0]+t[1]+t[2];else delete S.scores[k];
+  $('out-'+n).textContent=v;$('sl-'+n).classList.remove('unset');$('tot-'+k).textContent=totTxt(i);$('sl-'+n).style.setProperty('--p',(v-1)/6*100+'%');$('skDone').textContent=Object.keys(S.items).length+' of 36 done.';
+  const w=new Set(ranks().weak.map(x=>'sk-'+x[0]));S.goals=S.goals.filter(g=>!g.key.startsWith('sk-')||w.has(g.key));$('goalCount').textContent=S.goals.length?S.goals.length+'/6':'';save();skillSum()}
+for(const ev of['input','click'])document.addEventListener(ev,e=>{const n=e.target.dataset?.slide;if(n)setItem(+n,+e.target.value)});
+function cands(){
+  const a=inPile('yes').map(c=>({key:c.id,label:c.t,cat:c.cat,img:c.id}));
+  const b=ranks().weak.map(s=>({key:'sk-'+s[0],label:s[1],cat:'study'}));
+  const c=S.custom.map((t,i)=>({key:'x-'+i,label:t,cat:'out'}));
+  return a.concat(b,c)}
+function drawGoals(){
+  const cs=cands(),picked=new Set(S.goals.map(g=>g.key));
+  const cbtn=c=>`<button class="th" style="${sty(c.cat)}" data-pick="${c.key}" aria-pressed="${picked.has(c.key)}">${c.img?`<img src="img/${c.img}.webp" alt="">`:''}${esc(c.label)}</button>`;
+  const goal=(g,i)=>{const cat=g.cat||'out';return `<div class="g" style="${sty(cat)}"><div class="n">${i+1}<button data-mv="${i}" data-d="-1" aria-label="Move up" ${i?'':'disabled'}>▲</button><button data-mv="${i}" data-d="1" aria-label="Move down" ${i<S.goals.length-1?'':'disabled'}>▼</button></div>
+   <div class="head">${g.img?`<img src="img/${g.img}.webp" alt="">`:''}<span>${esc(g.label)}</span><button class="x" data-rm="${i}" aria-label="Remove goal">Remove</button></div>
+   <label class="wide">My goal, in my words<input type="text" id="g${i}-words" data-g="${i}" data-f="words" placeholder="Like: I want to ask my teacher when I don't get it" value="${esc(g.words||'')}"></label>
+   <label class="wide">Where I am now (1 really hard, 10 easy)<span class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-rate="${i}" data-n="${n}" aria-pressed="${g.rate===n}">${n}</button>`).join('')}</span></label>
+   <label style="grid-column:2">First step<input type="text" id="g${i}-step" data-g="${i}" data-f="step" placeholder="Like: practise what to say" value="${esc(g.step||'')}"></label>
+   <label>Who can help<input type="text" id="g${i}-who" data-g="${i}" data-f="who" placeholder="Like: Mum, my teacher" value="${esc(g.who||'')}"></label></div>`};
+  $('goals').innerHTML=`<section class="box"><h2>Pick up to 6</h2><p class="intro">These come from your Yes pile and your weakest thinking skills. Tap the ones that matter most.</p>
+   <div class="cands">${cs.map(cbtn).join('')||'<span class="empty">Sort some cards into Yes first.</span>'}</div>
+   <form class="add" id="addForm"><input type="text" id="addText" placeholder="Something else? Type your own goal" aria-label="Your own goal"><button class="dark">Add</button></form></section>
+  <section class="box"><h2>My goals</h2><p class="intro">Most important first. Use the arrows to change the order.</p><div id="goalList">${S.goals.map(goal).join('')||'<span class="empty">No goals picked yet.</span>'}</div>
+   <div class="foot"><button class="dark" id="copyBtn">Copy my goals</button><span id="copyMsg"></span></div></section>`;
+}
+function summary(){return S.goals.map((g,i)=>`${i+1}. ${g.words||g.label}${g.words?` (card: ${g.label})`:''}\n   Now: ${g.rate||'-'}/10 | First step: ${g.step||'-'} | Who can help: ${g.who||'-'}`).join('\n')
+  +'\n\nThinking skills check (each out of 21; informal, not standardised)\n'+SKILLS.map((s,i)=>`${OFF[i]}: ${(S.scores||{})[s[0]]??'-'}`).join('\n')+'\nStrongest: '+(ranks().strong.map(s=>s[1]).join(', ')||'-')+'\nWeakest: '+(ranks().weak.map(s=>s[1]).join(', ')||'-')}
+
+function redraw(){save();for(const v of['sort','skills','goals']){$(v).classList.toggle('on',S.view===v);$('tab-'+v).setAttribute('aria-selected',S.view===v)}
+  $('goalCount').textContent=S.goals.length?S.goals.length+'/6':'';
+  ({sort:drawSort,skills:drawSkills,goals:drawGoals})[S.view]()}
+function go(v){S.view=v;if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);redraw()}
+
+document.addEventListener('click',e=>{const dz=e.target.closest('[data-drop]');if(sel&&dz&&!e.target.closest('[data-card],[data-cat],[data-go]')){move(sel,dz.dataset.drop);return}
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.v)go(d.v);else if(d.go)go(d.go);else if(t.id==='undo')undo();
+  else if(d.item){S.items=S.items||{};S.scores=S.scores||{};const n=+d.item,v=+d.val,i=Math.floor((n-1)/3),k=SKILLS[i][0];if(S.items[n]===v)delete S.items[n];else S.items[n]=v;const t=[1,2,3].map(j=>S.items[i*3+j]);if(t.every(Boolean))S.scores[k]=t[0]+t[1]+t[2];else delete S.scores[k];const w=new Set(ranks().weak.map(x=>'sk-'+x[0]));S.goals=S.goals.filter(g=>!g.key.startsWith('sk-')||w.has(g.key));redraw()}
+  else if(d.skill){S.sk=+d.skill;redraw()}
+  else if(d.cat){S.cat=d.cat;sel=null;redraw()}
+  else if(d.card){if(dragged){dragged=false;return}sel=sel===d.card?null:d.card;redraw()}
+  else if(d.sk){S.skills[d.sk]=S.skills[d.sk]===d.val?undefined:d.val;if(S.skills[d.sk]!=='hard')S.goals=S.goals.filter(g=>g.key!=='sk-'+d.sk);redraw()}
+  else if(d.pick){const i=S.goals.findIndex(g=>g.key===d.pick);if(i>=0)S.goals.splice(i,1);else if(S.goals.length<6){const c=cands().find(x=>x.key===d.pick);S.goals.push({key:c.key,label:c.label,cat:c.cat,img:c.img})}redraw()}
+  else if(d.mv){const i=+d.mv,j=i+ +d.d;[S.goals[i],S.goals[j]]=[S.goals[j],S.goals[i]];redraw()}
+  else if(d.rm){S.goals.splice(+d.rm,1);redraw()}
+  else if(d.rate){const g=S.goals[+d.rate];g.rate=g.rate===+d.n?undefined:+d.n;redraw()}
+  else if(t.id==='copyBtn'){navigator.clipboard.writeText(summary()).then(()=>$('copyMsg').textContent='Copied. Paste it into your notes.',()=>$('copyMsg').textContent='Copy was blocked. Select the goals and copy by hand.')}
+  else if(t.id==='resetBtn')$('modal').classList.add('on');
+  else if(t.id==='mNo')$('modal').classList.remove('on');
+  else if(t.id==='mYes'){S={areas:{},pile:{},hist:[],skills:{},scores:{},items:{},sk:0,goals:[],custom:[],view:'sort',cat:'conv'};sel=null;load({pile:{}});$('modal').classList.remove('on');go('sort')}
+});
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.g){S.goals[+d.g][d.f]=e.target.value;save()}
+  else if(d.score){const n=+e.target.value,ok=Number.isInteger(n)&&n>=3&&n<=21;S.scores=S.scores||{};if(ok)S.scores[d.score]=n;else delete S.scores[d.score];{const i=SKILLS.findIndex(x=>x[0]===d.score);S.items=S.items||{};for(const j of[1,2,3]){delete S.items[i*3+j]}document.querySelectorAll(`[data-item="${i*3+1}"],[data-item="${i*3+2}"],[data-item="${i*3+3}"]`).forEach(b=>b.setAttribute('aria-pressed','false'))}e.target.classList.toggle('bad',!ok&&e.target.value!=='');const w=new Set(ranks().weak.map(x=>'sk-'+x[0]));S.goals=S.goals.filter(g=>!g.key.startsWith('sk-')||w.has(g.key));save();skillSum()}});
+document.addEventListener('submit',e=>{e.preventDefault();const v=$('addText').value.trim();if(!v)return;S.custom.push(v);if(S.goals.length<6)S.goals.push({key:'x-'+(S.custom.length-1),label:v,cat:'out'});redraw()});
+document.addEventListener('keydown',e=>{if(S.view!=='sort'||e.target.matches('input')||e.metaKey||e.ctrlKey)return;const m={1:'yes',2:'maybe',3:'no'}[e.key];if(m){const id=sel||left(S.cat)[0]?.id;if(id)move(id,m)}else if(e.key==='z')undo()});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['sort','skills','goals'].includes(v)&&v!==S.view)go(v)});
+addEventListener('claude:export',e=>e.detail.setRows('#goalList',S.goals.map((g,i)=>({Rank:String(i+1),Card:g.label,'My goal':g.words||'','Now (1-10)':g.rate?String(g.rate):'','First step':g.step||'','Who can help':g.who||''}))));
+function start(d){load(d);const h=location.hash.slice(1);if(['sort','skills','goals'].includes(h))S.view=h;redraw()}
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
