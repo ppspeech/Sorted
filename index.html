@@ -32,7 +32,7 @@ h1{font:800 22px/1 var(--display);margin:0 8px 0 0}
 .ghost{margin-left:auto;border:2px solid var(--line);background:none;border-radius:999px;padding:6px 12px;color:var(--soft);font-weight:600}
 </style>
 <header>
-  <h1>Sorted</h1>
+  <h1>Sorted</h1><span id="whose" class="whose"></span>
   <nav class="tabs" role="tablist">
     <button class="tab" id="tab-sort" role="tab" data-v="sort">1 · Sort the cards</button>
     <button class="tab" id="tab-skills" role="tab" data-v="skills">2 · Thinking skills</button>
@@ -179,6 +179,7 @@ input[type=text]{font:inherit;border:2px solid var(--line);border-radius:10px;pa
 <main id="goals"></main>
 <style>
 body.lite #tab-goals,body.lite #tab-summary,body.lite #clientSel,body.lite #clientName,body.lite #saveClient,body.lite #newClient,body.lite #delClient{display:none!important}body:not(.lite) #pdfBtn{display:none}.credit .link{font-size:11.5px;padding:0 0 0 6px}
+.whose{background:var(--yes-t);color:#0f5a30;border-radius:999px;padding:5px 14px;font-weight:700}.whose:empty{display:none}
 .client{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.client .ghost{margin:0}
 .client select,.client input{font:inherit;font-weight:600;border:2px solid var(--line);border-radius:999px;padding:6px 12px;background:#fff;color:var(--ink);width:auto}
 .client input{width:150px}.client input.bad{border-color:#c0392b}
@@ -334,7 +335,7 @@ function drawGoals(){
 function summary(){return S.goals.map((g,i)=>`${i+1}. ${g.words||g.label}${g.words?` (card: ${g.label})`:''}\n   Now: ${g.rate||'-'}/10 | First step: ${g.step||'-'} | Who can help: ${g.who||'-'}`).join('\n')
   +'\n\nThinking skills check (each out of 21; informal, not standardised)\n'+SKILLS.map((s,i)=>`${OFF[i]}: ${(S.scores||{})[s[0]]??'-'}`).join('\n')+'\nStrongest: '+(ranks().strong.map(s=>s[1]).join(', ')||'-')+'\nWeakest: '+(ranks().weak.map(s=>s[1]).join(', ')||'-')}
 
-function redraw(){save();if(!VIEWS.includes(S.view))S.view='sort';{const f=full();document.body.classList.toggle('lite',!f);$('modeBtn').textContent=f?'Switch to client view':'Clinician view';if(!f&&(S.view==='goals'||S.view==='summary'))S.view='sort'}for(const v of VIEWS){$(v).classList.toggle('on',S.view===v);$('tab-'+v).setAttribute('aria-selected',S.view===v)}drawClient();
+function redraw(){save();if(!VIEWS.includes(S.view))S.view='sort';{const f=full();document.body.classList.toggle('lite',!f);$('whose').textContent=!f&&S.name?S.name+'\u2019s cards':'';$('modeBtn').textContent=f?'Switch to client view':'Clinician view';if(!f&&(S.view==='goals'||S.view==='summary'))S.view='sort'}for(const v of VIEWS){$(v).classList.toggle('on',S.view===v);$('tab-'+v).setAttribute('aria-selected',S.view===v)}drawClient();
   $('goalCount').textContent=S.goals.length?S.goals.length+'/6':'';
   ({sort:drawSort,skills:drawSkills,goals:drawGoals,summary:drawSummary})[S.view]()}
 function go(v){S.view=v;if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);redraw()}
