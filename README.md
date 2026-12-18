@@ -10,7 +10,7 @@ Everything stays in the browser it's used in. Nothing is sent anywhere.
 
 ## Pictures
 
-The card pictures (`img/c01.webp` to `img/c93.webp`) are Boardmaker PCS symbols from the Kid Link Occupational Therapy Self Rating Scale. They are not in this repo because they aren't ours to share. Put your own licensed copies in an `img` folder beside `index.html`.
+The card pictures in `img/` are Boardmaker PCS symbols from the Kid Link Occupational Therapy Self Rating Scale. They are licensed material, so keep this repo private.
 
 ## Run it
 
