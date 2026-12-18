@@ -353,6 +353,7 @@ document.addEventListener('click',e=>{const dz=e.target.closest('[data-drop]');i
   else if(t.id==='delClient')ask('del','Delete '+(S.name||'this client')+' from this browser? This cannot be undone.');
   else if(t.id==='printBtn'){try{window.print()}catch(e){}$('printMsg').textContent='If nothing opens, use the GitHub link and try again.'}
   else if(t.id==='mNo')$('modal').classList.remove('on');
+  else if(t.id==='mYes'&&mode==='link'){S=pending;pending=null;sel=null;$('modal').classList.remove('on');redraw()}
   else if(t.id==='mYes'){if(mode==='del'&&S.client){const c=clients();delete c[S.client];putClients(c)}$('modal').classList.remove('on');fresh()}
 });
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d.g){S.goals[+d.g][d.f]=e.target.value;save()}
@@ -362,7 +363,8 @@ document.addEventListener('submit',e=>{e.preventDefault();const v=$('addText').v
 document.addEventListener('keydown',e=>{if(S.view!=='sort'||e.target.matches('input')||e.metaKey||e.ctrlKey)return;const m={1:'yes',2:'maybe',3:'no'}[e.key];if(m){const id=sel||left(S.cat)[0]?.id;if(id)move(id,m)}else if(e.key==='z')undo()});
 addEventListener('hashchange',()=>{if(shared()){redraw();return}const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==S.view)go(v)});
 addEventListener('claude:export',e=>e.detail.setRows('#goalList',S.goals.map((g,i)=>({Rank:String(i+1),Card:g.label,'My goal':g.words||'','Now (1-10)':g.rate?String(g.rate):'','First step':g.step||'','Who can help':g.who||''}))));
-function shared(){const h=location.hash.slice(1);if(!h.startsWith('s='))return false;const u=unpack(h.slice(2));if(u){S=u;sel=null;history.replaceState(null,'','#sort')}return !!u}
+let pending=null;
+function shared(){const h=location.hash.slice(1);if(!h.startsWith('s='))return false;const u=unpack(h.slice(2));if(u){history.replaceState(null,'','#sort');if(hasData()&&pack()!==h.slice(2)){pending=u;ask('link','This device already has a sort in progress. Replace it with the one in the link?')}else{S=u;sel=null}}return !!u}
 function start(d){load(d);const h=location.hash.slice(1);if(!shared()&&VIEWS.includes(h))S.view=h;redraw()}
 window.claude?.hot?.snapshot(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
