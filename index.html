@@ -136,7 +136,9 @@ header{padding:14px 28px}.credit{padding:6px 28px 12px}
 .grid{padding:16px;gap:12px}.th.big{padding:12px 8px 10px}.pile{padding:14px 16px;gap:10px}.thumbs{gap:8px}.chips{gap:8px}.chip{padding:5px 14px}
 .box{padding:20px}.g{padding:16px;gap:12px 14px;margin-top:12px}.cands{gap:10px;margin:12px 0}
 @media (max-width:760px){main{padding:14px 16px}header{padding:10px 16px}.det{padding:16px}}
-main{overflow-y:auto}.sk{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.skc .eg{flex:0 1 auto}
+@media (max-width:760px){#sort .col:last-child{position:sticky;bottom:0;flex-direction:row;gap:6px;background:var(--paper);padding:8px 0;z-index:5}#sort .pile{flex:1;min-width:0;max-height:124px;min-height:88px;padding:8px}#sort .pile h3{font-size:15px;flex-direction:column;gap:2px}#sort .pile h3 span{font-size:10.5px}#sort .pile .thumbs{grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}#sort .pile .th{font-size:0;gap:0;padding:2px;border-radius:8px;border-bottom-width:3px}#sort .pile .th img{height:26px}#sort .pile .empty{font-size:11px}}
+main{overflow-y:auto}
+@media (max-width:760px){main{overflow:visible}}.sk{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.skc .eg{flex:0 1 auto}
 .skc .off{font-size:12.5px;font-weight:700;color:var(--soft);margin-top:-4px}
 .score{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--c)}
 .score input{width:74px;font:800 22px var(--display);text-align:center;border:2px solid var(--c);border-radius:10px;padding:4px;background:#fff;color:var(--ink)}
