@@ -179,6 +179,7 @@ input[type=text]{font:inherit;border:2px solid var(--line);border-radius:10px;pa
 <main id="goals"></main>
 <style>
 body.lite #tab-goals,body.lite #tab-summary,body.lite #clientSel,body.lite #clientName,body.lite #saveClient,body.lite #newClient,body.lite #delClient{display:none!important}body:not(.lite) #pdfBtn{display:none}.credit .link{font-size:11.5px;padding:0 0 0 6px}
+.note{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:14px;color:var(--soft)}.note textarea{font:500 16px/1.35 var(--body);color:var(--ink);border:2px solid var(--line);border-radius:14px;padding:9px 12px;background:#fff;width:100%;resize:vertical;min-height:58px}
 .whose{background:var(--yes-t);color:#0f5a30;border-radius:999px;padding:5px 14px;font-weight:700}.whose:empty{display:none}
 .client{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.client .ghost{margin:0}
 .client select,.client input{font:inherit;font-weight:600;border:2px solid var(--line);border-radius:999px;padding:6px 12px;background:#fff;color:var(--ink);width:auto}
@@ -220,7 +221,7 @@ let S={areas:{},pile:{},hist:[],skills:{},goals:[],custom:[],view:'sort'};
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const $=i=>document.getElementById(i);
 const CK='sorted-clients-v1',VIEWS=['sort','skills','goals','summary'];
-const blank=()=>({areas:{},pile:{},hist:[],skills:{},scores:{},items:{},sk:0,goals:[],custom:[],view:'sort',cat:'conv'});
+const blank=()=>({areas:{},pile:{},hist:[],skills:{},scores:{},items:{},sk:0,goals:[],custom:[],notes:{},view:'sort',cat:'conv'});
 function clients(){try{return JSON.parse(localStorage.getItem(CK))||{}}catch(e){return{}}}
 function putClients(c){try{localStorage.setItem(CK,JSON.stringify(c));return true}catch(e){return false}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -232,27 +233,28 @@ function drawClient(){const c=clients(),ids=Object.keys(c).sort((a,b)=>c[b].upda
   if(document.activeElement!==$('clientName'))$('clientName').value=S.name||'';
   $('saveClient').textContent=S.client?'Rename':'Save';$('delClient').style.display=S.client?'':'none'}
 const PUB='https://ppspeech.github.io/Sorted/',PL={yes:'y',maybe:'m',no:'n'},LP={y:'yes',m:'maybe',n:'no'};
-function pack(){const o={n:S.name||'',p:CARDS.map(c=>PL[S.pile[c.id]]||'-').join(''),i:Array.from({length:36},(_,k)=>(S.items||{})[k+1]||0).join(''),g:S.goals,x:S.custom};
+function pack(){const o={n:S.name||'',p:CARDS.map(c=>PL[S.pile[c.id]]||'-').join(''),i:Array.from({length:36},(_,k)=>(S.items||{})[k+1]||0).join(''),g:S.goals,x:S.custom,c:S.notes||{}};
   return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function unpack(t){try{const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));const n=blank();
   n.name=String(o.n||'').slice(0,24);CARDS.forEach((c,k)=>{const v=LP[(o.p||'')[k]];if(v)n.pile[c.id]=v});
   for(let k=0;k<36;k++){const v=+(o.i||'')[k];if(v>=1&&v<=7)n.items[k+1]=v}
   SKILLS.forEach((x,i)=>{const t3=[1,2,3].map(j=>n.items[i*3+j]);if(t3.every(Boolean))n.scores[x[0]]=t3[0]+t3[1]+t3[2]});
   n.custom=(Array.isArray(o.x)?o.x:[]).map(String).slice(0,12);n.goals=(Array.isArray(o.g)?o.g:[]).slice(0,6).filter(g=>g&&typeof g.key==='string').map(g=>({key:g.key,label:String(g.label||''),cat:CATS[g.cat]?g.cat:'out',img:byId[g.img]?g.img:undefined,words:g.words?String(g.words):undefined,rate:g.rate>=1&&g.rate<=10?+g.rate:undefined,step:g.step?String(g.step):undefined,who:g.who?String(g.who):undefined}));
+  for(const k of['sort','skills']){const v=o.c&&o.c[k];if(v)n.notes[k]=String(v).slice(0,2000)}
   for(const k in CATS)n.areas[k]=true;return n}catch(e){return null}}
 function shareUrl(){const base=location.hostname.endsWith('github.io')?location.origin+location.pathname:PUB;return base+'#s='+pack()}
 const GH=location.hostname.endsWith('github.io');
 function full(){try{const v=localStorage.getItem('sorted-full');if(v!==null)return v==='1'}catch(e){}return !GH}
 let mode='';function ask(m,text){mode=m;$('mText').textContent=text;$('modal').classList.add('on')}
 function fresh(){S=blank();sel=null;load({pile:{}});go('sort')}
-function drawSummary(){const sc=S.scores||{},r=ranks(),mini=p=>inPile(p).map(c=>`<div style="--c:${CATS[c.cat][1]}"><img src="img/${c.id}.webp" alt="">${esc(c.t)}</div>`).join('')||'<p class="txt">None.</p>';
+function drawSummary(){const sc=S.scores||{},r=ranks(),nt=S.notes||{},mini=p=>inPile(p).map(c=>`<div style="--c:${CATS[c.cat][1]}"><img src="img/${c.id}.webp" alt="">${esc(c.t)}</div>`).join('')||'<p class="txt">None.</p>';
   const bars=SKILLS.map((s,i)=>{const v=sc[s[0]],c=SKC[i%SKC.length];return `<div class="bar" style="--c:${c[1]}">${esc(s[1])}<i><b style="width:${v?v/21*100:0}%"></b></i><span>${v?v+' / 21':'–'}${r.strong.includes(s)?' ▲':r.weak.includes(s)?' ▼':''}</span></div>`}).join('');
   const goals=S.goals.map(g=>`<li><b>${esc(g.words||g.label)}</b>${g.words?`<small>Card: ${esc(g.label)}</small>`:''}<small>Now: ${g.rate||'–'} / 10 · First step: ${esc(g.step||'–')} · Who can help: ${esc(g.who||'–')}</small></li>`).join('');
   $('summary').innerHTML=`<div class="sm"><div class="top"><div><h2>${esc(S.name||'Not saved yet')}</h2><p>Sorted summary · ${day(Date.now())}</p></div><div class="noprint"><button class="dark" id="printBtn">Print or save as PDF</button> <span id="printMsg" style="color:var(--soft);font-size:14px"></span></div></div>
    <section style="background:var(--yes-t)"><h3>Yes, now (${inPile('yes').length})</h3><div class="mini">${mini('yes')}</div></section>
    ${full()||goals?`<section style="background:#fff;border:2px solid var(--line)"><h3>My goals</h3>${goals?`<ol>${goals}</ol>`:'<p class="txt">No goals picked yet.</p>'}</section>`:''}
    <section style="background:var(--maybe-t)"><h3>Maybe (${inPile('maybe').length})</h3><div class="mini">${mini('maybe')}</div><h3 style="margin-top:14px">No (${inPile('no').length})</h3><p class="txt">${esc(inPile('no').map(c=>c.t).join(' · '))||'None.'}</p></section>
-   <section style="background:#f3f1ea"><h3>Thinking skills</h3>${Object.keys(sc).length?bars+'<p class="txt" style="margin-top:8px;color:var(--soft)">▲ strongest · ▼ weakest · informal check, not standardised</p>':'<p class="txt">Not done yet.</p>'}</section></div>`}
+   <section style="background:#f3f1ea"><h3>Thinking skills</h3>${Object.keys(sc).length?bars+'<p class="txt" style="margin-top:8px;color:var(--soft)">▲ strongest · ▼ weakest · informal check, not standardised</p>':'<p class="txt">Not done yet.</p>'}</section>${nt.sort||nt.skills?`<section style="grid-column:1/-1;background:#fff;border:2px solid var(--line)"><h3>Comments</h3>${nt.sort?`<p class="txt" style="white-space:pre-wrap"><b>Cards:</b> ${esc(nt.sort)}</p>`:''}${nt.skills?`<p class="txt" style="white-space:pre-wrap;margin-top:6px"><b>Thinking skills:</b> ${esc(nt.skills)}</p>`:''}</section>`:''}</div>`}
 addEventListener('beforeprint',drawSummary);
 function load(d){try{const j=d&&d.pile?d:JSON.parse(localStorage.getItem(KEY)||'null');if(j)S=Object.assign(S,j)}catch(e){}
   for(const k in CATS)if(!(k in S.areas))S.areas[k]=true}
@@ -270,7 +272,7 @@ function drawSort(){
   const grid=l.length?l.map(c=>card(c,1)).join(''):`<div class="alldone"><p class="done">${esc(v[0])} is sorted.</p>${next?`<button class="dark" data-cat="${next}">Next: ${esc(CATS[next][0])}</button>`:'<button class="dark" data-go="skills">Next: thinking skills</button>'}</div>`;
   const pile=(p,name,sub)=>{const x=inPile(p);return `<section class="pile p-${p}" data-drop="${p}"><h3>${name}<span>${sub} · ${x.length}</span></h3><div class="thumbs">${x.map(c=>card(c)).join('')||'<span class="empty">Drop cards here</span>'}</div></section>`};
   $('sort').innerHTML=`<div class="col"><div class="chips">${chips}</div><div class="grid" style="${sty(S.cat)}" data-drop="deck">${grid}</div>
-   <div class="row"><span>${sel?'Now tap a pile.':'Drag a card into a pile. Or tap a card, then tap a pile.'}</span><button class="link" id="undo" ${S.hist.length?'':'disabled'}>Undo</button></div></div>
+   <div class="row"><span>${sel?'Now tap a pile.':'Drag a card into a pile. Or tap a card, then tap a pile.'}</span><button class="link" id="undo" ${S.hist.length?'':'disabled'}>Undo</button></div><label class="note">Anything you want to add?<textarea id="note-sort" data-note="sort" rows="2" placeholder="Type here if you like">${esc((S.notes||{}).sort||'')}</textarea></label></div>
    <div class="col">${pile('yes','Yes, now','I want to work on this')}${pile('maybe','Maybe','not sure yet')}${pile('no','No','not right now')}</div>`;
 }
 function move(id,dest){if(!byId[id])return;const was=S.pile[id];if((was||'deck')===dest){sel=null;redraw();return}
@@ -301,7 +303,7 @@ const totTxt=i=>{const k=SKILLS[i][0];return (S.scores||{})[k]?S.scores[k]+' / 2
 function drawSkills(){const it=S.items||{},i=Math.min(Math.max(S.sk|0,0),11),s=SKILLS[i],col=SKC[i%SKC.length];S.sk=i;
   const rail=SKILLS.map((x,j)=>{const c=SKC[j%SKC.length];return `<button class="rt" style="--c:${c[1]};--t:${c[2]}" data-skill="${j}" aria-pressed="${j===i}"><b>${esc(x[1])}</b><small id="tot-${x[0]}">${totTxt(j)}</small><span class="tag" id="tag-${x[0]}"></span></button>`}).join('');
   $('skills').innerHTML=`<div class="rail"><p class="intro">Twelve thinking skills, three questions each. <span id="skDone">${Object.keys(it).length} of 36 done.</span></p><div class="rts">${rail}</div>
-   <div class="sum"><div style="background:var(--yes-t)"><b>Strongest</b><span id="skStrong"></span></div><div style="background:var(--no-t)"><b>Weakest</b><span id="skWeak"></span></div></div></div>
+   <div class="sum"><div style="background:var(--yes-t)"><b>Strongest</b><span id="skStrong"></span></div><div style="background:var(--no-t)"><b>Weakest</b><span id="skWeak"></span></div></div><label class="note">Anything you want to add?<textarea id="note-skills" data-note="skills" rows="2" placeholder="Type here if you like">${esc((S.notes||{}).skills||'')}</textarea></label></div>
   <section class="det" style="--c:${col[1]};--t:${col[2]}"><header><span class="step">${i+1} of 12</span><h2>${esc(s[1])}</h2><p>${esc(s[2])}</p></header>
    <p class="how">How much is this like you? Slide the bar.</p>
    ${Q[s[0]].map((q,j)=>{const n=i*3+j+1,v=it[n];return `<div class="q"><p>${esc(q)}</p><div class="sl"><div class="trk"><input type="range" min="1" max="7" step="1" id="sl-${n}" data-slide="${n}" value="${v||4}" class="${v?'':'unset'}" style="--p:${((v||4)-1)/6*100}%" aria-label="${esc(q)}"><div class="nums"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div></div><output id="out-${n}">${v||'?'}</output></div><div class="ends"><span>not like me at all</span><span>just like me</span></div></div>`}).join('')}
@@ -333,7 +335,7 @@ function drawGoals(){
    <div class="foot"><button class="dark" id="copyBtn">Copy my goals</button><span id="copyMsg"></span></div></section>`;
 }
 function summary(){return S.goals.map((g,i)=>`${i+1}. ${g.words||g.label}${g.words?` (card: ${g.label})`:''}\n   Now: ${g.rate||'-'}/10 | First step: ${g.step||'-'} | Who can help: ${g.who||'-'}`).join('\n')
-  +'\n\nThinking skills check (each out of 21; informal, not standardised)\n'+SKILLS.map((s,i)=>`${OFF[i]}: ${(S.scores||{})[s[0]]??'-'}`).join('\n')+'\nStrongest: '+(ranks().strong.map(s=>s[1]).join(', ')||'-')+'\nWeakest: '+(ranks().weak.map(s=>s[1]).join(', ')||'-')}
+  +'\n\nThinking skills check (each out of 21; informal, not standardised)\n'+SKILLS.map((s,i)=>`${OFF[i]}: ${(S.scores||{})[s[0]]??'-'}`).join('\n')+'\nStrongest: '+(ranks().strong.map(s=>s[1]).join(', ')||'-')+'\nWeakest: '+(ranks().weak.map(s=>s[1]).join(', ')||'-')+((S.notes||{}).sort?'\n\nComment on cards: '+S.notes.sort:'')+((S.notes||{}).skills?'\nComment on thinking skills: '+S.notes.skills:'')}
 
 function redraw(){save();if(!VIEWS.includes(S.view))S.view='sort';{const f=full();document.body.classList.toggle('lite',!f);$('whose').textContent=!f&&S.name?S.name+'\u2019s cards':'';$('modeBtn').textContent=f?'Switch to client view':'Clinician view';if(!f&&(S.view==='goals'||S.view==='summary'))S.view='sort'}for(const v of VIEWS){$(v).classList.toggle('on',S.view===v);$('tab-'+v).setAttribute('aria-selected',S.view===v)}drawClient();
   $('goalCount').textContent=S.goals.length?S.goals.length+'/6':'';
@@ -367,6 +369,7 @@ document.addEventListener('click',e=>{const dz=e.target.closest('[data-drop]');i
   else if(t.id==='mYes'){if(mode==='del'&&S.client){const c=clients();delete c[S.client];putClients(c)}$('modal').classList.remove('on');fresh()}
 });
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d.g){S.goals[+d.g][d.f]=e.target.value;save()}
+  else if(d.note){S.notes=S.notes||{};S.notes[d.note]=e.target.value.slice(0,2000);save()}
   else if(d.score){const n=+e.target.value,ok=Number.isInteger(n)&&n>=3&&n<=21;S.scores=S.scores||{};if(ok)S.scores[d.score]=n;else delete S.scores[d.score];{const i=SKILLS.findIndex(x=>x[0]===d.score);S.items=S.items||{};for(const j of[1,2,3]){delete S.items[i*3+j]}document.querySelectorAll(`[data-item="${i*3+1}"],[data-item="${i*3+2}"],[data-item="${i*3+3}"]`).forEach(b=>b.setAttribute('aria-pressed','false'))}e.target.classList.toggle('bad',!ok&&e.target.value!=='');const w=new Set(ranks().weak.map(x=>'sk-'+x[0]));S.goals=S.goals.filter(g=>!g.key.startsWith('sk-')||w.has(g.key));save();skillSum()}});
 document.addEventListener('change',e=>{if(e.target.id!=='clientSel'||!e.target.value)return;const c=clients()[e.target.value];if(c){S=Object.assign(blank(),c.data);sel=null;redraw()}});
 document.addEventListener('submit',e=>{e.preventDefault();const v=$('addText').value.trim();if(!v)return;S.custom.push(v);if(S.goals.length<6)S.goals.push({key:'x-'+(S.custom.length-1),label:v,cat:'out'});redraw()});
