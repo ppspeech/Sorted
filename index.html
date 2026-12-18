@@ -37,7 +37,7 @@ h1{font:800 22px/1 var(--display);margin:0 8px 0 0}
     <button class="tab" id="tab-goals" role="tab" data-v="goals">3 · My goals <b id="goalCount"></b></button>
     <button class="tab" id="tab-summary" role="tab" data-v="summary">4 · Summary</button>
   </nav>
-  <div class="client noprint"><select id="clientSel" aria-label="Open a saved client"></select><input type="text" id="clientName" placeholder="Initials or code" aria-label="Client initials or code" maxlength="24"><button class="dark" id="saveClient">Save</button><button class="ghost" id="newClient">New</button><button class="ghost" id="delClient">Delete</button></div>
+  <div class="client noprint"><select id="clientSel" aria-label="Open a saved client"></select><input type="text" id="clientName" placeholder="Initials or code" aria-label="Client initials or code" maxlength="24"><button class="dark" id="saveClient">Save</button><button class="ghost" id="shareBtn">Share link</button><button class="ghost" id="newClient">New</button><button class="ghost" id="delClient">Delete</button></div>
 </header>
 
 <style>
@@ -188,6 +188,7 @@ input[type=text]{font:inherit;border:2px solid var(--line);border-radius:10px;pa
 </style>
 <main id="summary"></main>
 <div class="credit">Picture symbols from the Kid Link Occupational Therapy Self Rating Scale (Boardmaker PCS). Thinking skills check: twelve skill areas after Dawson &amp; Guare's executive skills model. The statements are written for this tool and are not a standardised questionnaire.</div>
+<div class="modal" id="share"><div style="max-width:460px"><p>Send this link to carry on somewhere else</p><span style="font-size:14px;color:var(--soft)">It opens Sorted with everything done so far: piles, thinking skills and goals. When they finish, they press Share link and send their link back to you. Anyone with the link can see this sort.</span><input type="text" id="shareUrl" readonly aria-label="Link to share"><div class="row"><span id="shareMsg"></span><span><button class="ghost" id="shareClose" style="margin:0">Close</button> <button class="dark" id="shareCopy">Copy link</button></span></div></div></div>
 <div class="modal" id="modal"><div><p id="mText">Clear every pile, rating and goal?</p><div class="row"><button class="ghost" id="mNo" style="margin:0">Keep going</button><button class="dark" id="mYes">Yes</button></div></div></div>
 
 <script>
@@ -224,6 +225,16 @@ function drawClient(){const c=clients(),ids=Object.keys(c).sort((a,b)=>c[b].upda
   $('clientSel').innerHTML=(S.client?'':'<option value="">Not saved yet</option>')+ids.map(i=>`<option value="${i}" ${i===S.client?'selected':''}>${esc(c[i].name)} · ${day(c[i].updated)}</option>`).join('');
   if(document.activeElement!==$('clientName'))$('clientName').value=S.name||'';
   $('saveClient').textContent=S.client?'Rename':'Save';$('delClient').style.display=S.client?'':'none'}
+const PUB='https://ppspeech.github.io/Sorted/',PL={yes:'y',maybe:'m',no:'n'},LP={y:'yes',m:'maybe',n:'no'};
+function pack(){const o={n:S.name||'',p:CARDS.map(c=>PL[S.pile[c.id]]||'-').join(''),i:Array.from({length:36},(_,k)=>(S.items||{})[k+1]||0).join(''),g:S.goals,x:S.custom};
+  return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unpack(t){try{const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));const n=blank();
+  n.name=String(o.n||'').slice(0,24);CARDS.forEach((c,k)=>{const v=LP[(o.p||'')[k]];if(v)n.pile[c.id]=v});
+  for(let k=0;k<36;k++){const v=+(o.i||'')[k];if(v>=1&&v<=7)n.items[k+1]=v}
+  SKILLS.forEach((x,i)=>{const t3=[1,2,3].map(j=>n.items[i*3+j]);if(t3.every(Boolean))n.scores[x[0]]=t3[0]+t3[1]+t3[2]});
+  n.custom=(Array.isArray(o.x)?o.x:[]).map(String).slice(0,12);n.goals=(Array.isArray(o.g)?o.g:[]).slice(0,6).filter(g=>g&&typeof g.key==='string').map(g=>({key:g.key,label:String(g.label||''),cat:CATS[g.cat]?g.cat:'out',img:byId[g.img]?g.img:undefined,words:g.words?String(g.words):undefined,rate:g.rate>=1&&g.rate<=10?+g.rate:undefined,step:g.step?String(g.step):undefined,who:g.who?String(g.who):undefined}));
+  for(const k in CATS)n.areas[k]=true;return n}catch(e){return null}}
+function shareUrl(){const base=location.hostname.endsWith('github.io')?location.origin+location.pathname:PUB;return base+'#s='+pack()}
 let mode='';function ask(m,text){mode=m;$('mText').textContent=text;$('modal').classList.add('on')}
 function fresh(){S=blank();sel=null;load({pile:{}});go('sort')}
 function drawSummary(){const sc=S.scores||{},r=ranks(),mini=p=>inPile(p).map(c=>`<div style="--c:${CATS[c.cat][1]}"><img src="img/${c.id}.webp" alt="">${esc(c.t)}</div>`).join('')||'<p class="txt">None.</p>';
@@ -334,7 +345,10 @@ document.addEventListener('click',e=>{const dz=e.target.closest('[data-drop]');i
   else if(d.rm){S.goals.splice(+d.rm,1);redraw()}
   else if(d.rate){const g=S.goals[+d.rate];g.rate=g.rate===+d.n?undefined:+d.n;redraw()}
   else if(t.id==='copyBtn'){navigator.clipboard.writeText(summary()).then(()=>$('copyMsg').textContent='Copied. Paste it into your notes.',()=>$('copyMsg').textContent='Copy was blocked. Select the goals and copy by hand.')}
-  else if(t.id==='saveClient'){const n=$('clientName').value.trim();$('clientName').classList.toggle('bad',!n);if(!n)return;if(!S.client)S.client='c'+Date.now();S.name=n;redraw()}
+  else if(t.id==='shareBtn'){$('shareUrl').value=shareUrl();$('shareMsg').textContent='';$('share').classList.add('on')}
+  else if(t.id==='shareClose')$('share').classList.remove('on');
+  else if(t.id==='shareCopy'){const u=$('shareUrl');u.select();navigator.clipboard.writeText(u.value).then(()=>$('shareMsg').textContent='Copied.',()=>$('shareMsg').textContent='Copy was blocked. Select the link and copy it by hand.')}
+  else if(t.id==='saveClient'){const n=$('clientName').value.trim();$('clientName').classList.toggle('bad',!n);if(!n)return;if(!S.client){const c=clients();S.client=Object.keys(c).find(i=>c[i].name.toLowerCase()===n.toLowerCase())||'c'+Date.now()}S.name=n;redraw()}
   else if(t.id==='newClient'){if(!S.client&&hasData())ask('new','This session is not saved. Clear it and start a new one?');else fresh()}
   else if(t.id==='delClient')ask('del','Delete '+(S.name||'this client')+' from this browser? This cannot be undone.');
   else if(t.id==='printBtn'){try{window.print()}catch(e){}$('printMsg').textContent='If nothing opens, use the GitHub link and try again.'}
@@ -346,9 +360,10 @@ document.addEventListener('input',e=>{const d=e.target.dataset;if(d.g){S.goals[+
 document.addEventListener('change',e=>{if(e.target.id!=='clientSel'||!e.target.value)return;const c=clients()[e.target.value];if(c){S=Object.assign(blank(),c.data);sel=null;redraw()}});
 document.addEventListener('submit',e=>{e.preventDefault();const v=$('addText').value.trim();if(!v)return;S.custom.push(v);if(S.goals.length<6)S.goals.push({key:'x-'+(S.custom.length-1),label:v,cat:'out'});redraw()});
 document.addEventListener('keydown',e=>{if(S.view!=='sort'||e.target.matches('input')||e.metaKey||e.ctrlKey)return;const m={1:'yes',2:'maybe',3:'no'}[e.key];if(m){const id=sel||left(S.cat)[0]?.id;if(id)move(id,m)}else if(e.key==='z')undo()});
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==S.view)go(v)});
+addEventListener('hashchange',()=>{if(shared()){redraw();return}const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==S.view)go(v)});
 addEventListener('claude:export',e=>e.detail.setRows('#goalList',S.goals.map((g,i)=>({Rank:String(i+1),Card:g.label,'My goal':g.words||'','Now (1-10)':g.rate?String(g.rate):'','First step':g.step||'','Who can help':g.who||''}))));
-function start(d){load(d);const h=location.hash.slice(1);if(VIEWS.includes(h))S.view=h;redraw()}
+function shared(){const h=location.hash.slice(1);if(!h.startsWith('s='))return false;const u=unpack(h.slice(2));if(u){S=u;sel=null;history.replaceState(null,'','#sort')}return !!u}
+function start(d){load(d);const h=location.hash.slice(1);if(!shared()&&VIEWS.includes(h))S.view=h;redraw()}
 window.claude?.hot?.snapshot(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script>
